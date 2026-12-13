@@ -250,6 +250,7 @@ void FeatureManager::clearState()
     feature.clear();//点特征清空
     stereo_feature.clear();//双目点特征清空
     Event_feature.clear();//事件点特征
+    linefeature.clear();
 }
 
 int FeatureManager::getFeatureCount()

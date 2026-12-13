@@ -73,6 +73,8 @@ void Estimator::clearState()
     frame_count = 0;
     solver_flag = INITIAL;
     initial_timestamp = 0;
+    start_moving = 0;
+    start_confirmed = false;
     all_image_frame.clear();
     td = TD;
 
@@ -1964,6 +1966,19 @@ void Estimator::stereo_double2vector3()
 
 bool Estimator::failureDetection()
 {
+    // A wrong initial scale contradicts the IMU, and the solver explains that away as accelerometer bias.
+    if (startUnconfirmed())
+    {
+        if (Bas[WINDOW_SIZE].norm() > MAX_INIT_ACC_BIAS)
+        {
+            ROS_WARN("bad start: accelerometer bias %.2f m/s^2 after %.2f s of motion, initialising again",
+                     Bas[WINDOW_SIZE].norm(), start_moving);
+            return true;
+        }
+        if (Vs[WINDOW_SIZE].norm() > 0.1)  // standing still says nothing about the scale
+            start_moving += toSec(Headers[WINDOW_SIZE].stamp) - toSec(Headers[WINDOW_SIZE - 1].stamp);
+        start_confirmed = start_moving > 2.0;
+    }
     if (f_manager.last_track_num < 2) // 地图点数目是否足够
     {
         ROS_WARN(" little feature %d", f_manager.last_track_num);
@@ -2785,6 +2800,25 @@ void Estimator::optimizationwithLine()
 }
 
 //(optimization_plevio) 图像特征+事件点线特征进行优化
+// Holds a velocity at zero while the camera sees no motion. Without it a parked robot whose landmarks
+// have no parallax (e.g. after losing and re-detecting all corners) drifts off on accelerometer bias.
+struct ZeroVelocityFactor : public ceres::SizedCostFunction<3, 9>
+{
+    bool Evaluate(double const *const *x, double *r, double **J) const override
+    {
+        const double w = 1.0 / 0.01;  // 1 cm/s
+        for (int i = 0; i < 3; i++)
+            r[i] = w * x[0][i];
+        if (J && J[0])
+        {
+            Eigen::Map<Eigen::Matrix<double, 3, 9, Eigen::RowMajor>> j(J[0]);
+            j.setZero();
+            j.leftCols<3>() = w * Eigen::Matrix3d::Identity();
+        }
+        return true;
+    }
+};
+
 void Estimator::optimization_plevio()
 {   
     frame_cnt_ ++;
@@ -2837,6 +2871,25 @@ void Estimator::optimization_plevio()
     }
 
     // 对于图像点特征
+    // median corner motion between the last two frames, in pixels at FOCAL_LENGTH
+    if (ZERO_VELOCITY_PX > 0)
+    {
+        std::vector<double> flow;
+        for (auto &ft : f_manager.feature)
+        {
+            const int n = ft.feature_per_frame.size();
+            if (n >= 2 && ft.endFrame() == WINDOW_SIZE)
+                flow.push_back((ft.feature_per_frame[n - 1].point - ft.feature_per_frame[n - 2].point).norm() * FOCAL_LENGTH);
+        }
+        if (flow.size() >= 20)
+        {
+            std::nth_element(flow.begin(), flow.begin() + flow.size() / 2, flow.end());
+            if (flow[flow.size() / 2] < ZERO_VELOCITY_PX)
+                for (int q : {WINDOW_SIZE - 1, WINDOW_SIZE})
+                    problem.AddResidualBlock(new ZeroVelocityFactor(), NULL, para_SpeedBias[q]);
+        }
+    }
+
     int f_m_cnt = 0;
     int feature_index = -1;
     for (auto &it_per_id : f_manager.feature)

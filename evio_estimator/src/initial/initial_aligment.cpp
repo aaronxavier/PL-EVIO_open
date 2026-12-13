@@ -1,4 +1,5 @@
 #include "initial_alignment.h"
+#include "../parameters.h"
 
 void solveGyroscopeBias(map<double, ImageFrame> &all_image_frame, Vector3d* Bgs)
 {
@@ -191,7 +192,7 @@ bool LinearAlignment(map<double, ImageFrame> &all_image_frame, Vector3d &g, Vect
     (x.tail<1>())(0) = s;
     ROS_WARN_STREAM(" refine     " << g.norm() << " " << g.transpose());
     ROS_WARN("estimated scale after RefineGravity: %f", s);
-    if(s < 0.0 )
+    if(s < MIN_INIT_SCALE )
         return false;   
     else
         return true;

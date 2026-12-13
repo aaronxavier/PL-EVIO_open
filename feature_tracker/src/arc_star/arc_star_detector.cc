@@ -487,7 +487,9 @@ bool ArcStarDetector::isCorner(double et, int ex, int ey, bool ep) {//这个是�
 
     // Filter blocks redundant spikes (consecutive and in short time) of the same polarity
     // This filter is required if the detector is to operate with corners with a majority of newest elements in the circles
-    if ((et > t_last + filter_threshold_) || (t_last_inv > t_last) ) {//若当前事件的时间大于上一次的输入时间+阈值或者逆极性的时间大于上一次正极性的时间
+    // createSAE() has already run this filter on the whole packet and updated sae_latest_, so repeating the
+    // test here compares the event with itself and rejects it. sae_ holds et only if the event passed.
+    if (sae_[pol](ex, ey) == et) {
       // 进行赋值
       //上面也对sae_latest_进行了更新了,此处就不需要更新了吧 
       // t_last = et;//当前event的时间为t_last

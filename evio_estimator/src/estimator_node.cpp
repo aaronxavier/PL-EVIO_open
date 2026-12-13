@@ -380,7 +380,7 @@ void imu_callback(const sensor_msgs::msg::Imu::ConstSharedPtr imu_msg)
         predict(imu_msg);//预测最新的位置
         std_msgs::msg::Header header = imu_msg->header;
         header.frame_id = "world";
-        if (estimator.solver_flag == Estimator::SolverFlag::NON_LINEAR){// 只有初始化完成后才发送当前结果
+        if (estimator.solver_flag == Estimator::SolverFlag::NON_LINEAR && !estimator.startUnconfirmed()){// 只有初始化完成后才发送当前结果
             pubLatestOdometry(tmp_P, tmp_Q, tmp_V, header);//基于IMU做快速的预测，发布最新的odometry，保证了里程计的发布频率（此处有两个话题“imu_propagate”与“imu_evio”）
         }
     }
@@ -887,6 +887,10 @@ void process_pointline_image()
                         double velocity_x = event_point_msg->channels[3].values[i];// 特征点速度
                         double velocity_y = event_point_msg->channels[4].values[i];
                         ROS_ASSERT(z == 1); // 检查是不是归一化
+                        // the corner was seen up to tens of ms before this image: move it to the image time
+                        const double dt_img = toSec(img_msg->header.stamp) - toSec(event_point_msg->header.stamp);
+                        x += velocity_x * dt_img;
+                        y += velocity_y * dt_img;
                         Eigen::Matrix<double, 7, 1> xyz_uv_velocity;
                         xyz_uv_velocity << x, y, z, p_u, p_v, velocity_x, velocity_y;
                         event[feature_id].emplace_back(camera_id,  xyz_uv_velocity);
@@ -952,6 +956,8 @@ void process_pointline_image()
             std_msgs::msg::Header header = img_msg->header;
             header.frame_id = "world";
 
+            if (estimator.startUnconfirmed())  // poses may still be reset
+                continue;
             pubOdometry(estimator, header);
             pubKeyPoses(estimator, header);
             pubCameraPose(estimator, header);

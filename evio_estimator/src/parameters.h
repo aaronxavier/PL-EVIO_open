@@ -34,6 +34,9 @@ const int NUM_OF_F = 3000; //1000;
 
 extern double INIT_DEPTH;
 extern double MIN_PARALLAX;
+extern double ZERO_VELOCITY_PX; // hold velocity at 0 below this median corner motion per frame; 0 = off
+extern double MIN_INIT_SCALE;   // reject initialisations with a smaller metric scale
+extern double MAX_INIT_ACC_BIAS; // restart if the accelerometer bias exceeds this (m/s^2) just after initialising; 0 = off
 extern int ESTIMATE_EXTRINSIC;
 
 extern double ACC_N, ACC_W;

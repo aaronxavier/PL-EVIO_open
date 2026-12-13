@@ -95,6 +95,8 @@ class Estimator
     void double2vector3();////图像特征+事件点线特征
     void stereo_double2vector3();
     bool failureDetection();
+    // initialised, but the first seconds have not confirmed it yet: poses may still be reset
+    bool startUnconfirmed() const { return solver_flag == NON_LINEAR && MAX_INIT_ACC_BIAS > 0 && !start_confirmed; }
 
 
     enum SolverFlag
@@ -154,6 +156,8 @@ class Estimator
     vector<Vector3d> margin_cloud;
     vector<Vector3d> key_poses;
     double initial_timestamp;
+    double start_moving;  // seconds in motion since initialising
+    bool start_confirmed;
 
 
     double para_Pose[WINDOW_SIZE + 1][SIZE_POSE];//pose

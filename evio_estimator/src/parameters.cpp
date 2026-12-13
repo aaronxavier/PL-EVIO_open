@@ -2,6 +2,9 @@
 
 double INIT_DEPTH;
 double MIN_PARALLAX;
+double ZERO_VELOCITY_PX;
+double MIN_INIT_SCALE;
+double MAX_INIT_ACC_BIAS;
 double ACC_N, ACC_W;
 double GYR_N, GYR_W;
 
@@ -71,6 +74,9 @@ void readParameters(rclcpp::Node::SharedPtr n)
     NUM_ITERATIONS = fsSettings["max_num_iterations"];
     MIN_PARALLAX = fsSettings["keyframe_parallax"];
     MIN_PARALLAX = MIN_PARALLAX / FOCAL_LENGTH;
+    ZERO_VELOCITY_PX = fsSettings["zero_velocity_px"]; // a missing key reads as 0, i.e. off
+    MIN_INIT_SCALE = fsSettings["min_init_scale"];
+    MAX_INIT_ACC_BIAS = fsSettings["max_init_acc_bias"];
 
     std::string OUTPUT_PATH;
     fsSettings["output_path"] >> OUTPUT_PATH;
